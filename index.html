@@ -243,11 +243,12 @@
     -webkit-tap-highlight-color:transparent;
   }
   .day-btn.on{background:var(--primary-light);border-color:var(--primary);color:var(--primary-dark);}
-  #mcItemsWrap .draft-row{flex-wrap:wrap;row-gap:6px;}
-  #mcItemsWrap .draft-row > input[data-f=name]{flex:1 1 100%;width:100%;min-width:0;}
-  #mcItemsWrap .draft-row > input[data-f=qty]{flex:0 0 64px;width:64px;max-width:64px;text-align:center;font-size:13px;padding-left:6px;padding-right:6px;}
-  #mcItemsWrap .draft-row > .day-btn{flex:1 1 auto;max-width:none;min-width:0;}
-  #mcItemsWrap .draft-row > .rm{flex:0 0 auto;width:32px;height:38px;}
+  #mcItemsWrap .draft-row{display:grid;grid-template-columns:56px 80px minmax(0,1fr) auto;gap:6px 4px;}
+  #mcItemsWrap .draft-row > input[data-f=name]{grid-column:1 / -1;min-width:0;}
+  #mcItemsWrap .draft-row > input[data-f=qty],#mcItemsWrap .draft-row > .mc-unit{min-width:0;text-align:center;font-size:13px;padding:0 5px;height:38px;}
+  #mcItemsWrap .draft-row > .mc-unit{text-align:start;padding:8px 4px;font-size:12px;max-width:80px;}
+  #mcItemsWrap .draft-row > .day-btn{max-width:none;min-width:0;}
+  #mcItemsWrap .draft-row > .rm{width:30px;height:38px;}
   .day-pop{
     position:fixed;z-index:120;background:var(--surface);border:1px solid var(--border);
     border-radius:12px;padding:8px;box-shadow:0 10px 26px rgba(15,35,28,.18);
@@ -448,7 +449,7 @@ let paReadingFromDevice=false;
 async function pullCatalog(){}
 async function sbGet(table){
   const parts=monthlyDueSlots();
-  const sample=table==='monthly_customers' ? [{id:'demo_customer',customer_name:'عميل تجريبي',phone:'01000000000',staff_code:'00',contract_type:'normal',created_at:new Date().toISOString(),items:{list:[{name:'دواء تجريبي أ',qty:'6',days:[parts[0].day,parts[2].day]},{name:'دواء تجريبي ب',qty:'1',days:[parts[1].day]},{name:'دواء تجريبي ج',qty:'2',days:[parts[0].day,parts[2].day]}]}}] : [];
+  const sample=table==='monthly_customers' ? [{id:'demo_customer',customer_name:'عميل تجريبي',phone:'01000000000',staff_code:'00',contract_type:'normal',created_at:new Date().toISOString(),items:{list:[{name:'دواء تجريبي أ',qty:'6',unit:'علبة',days:[parts[0].day,parts[2].day]},{name:'دواء تجريبي ب',qty:'1',unit:'امبول',days:[parts[1].day]},{name:'دواء تجريبي ج',qty:'2',unit:'شريط',days:[parts[0].day,parts[2].day]}]}}] : [];
   return [...(paDemoRows[table]||[]),...sample];
 }
 async function sbInsert(table,row){ (paDemoRows[table]??=[]).unshift({...row,created_at:new Date().toISOString()});persistDemo();return row; }
@@ -1552,10 +1553,13 @@ function renderDbItemsList(query=''){
 }
 
 /* TAB 5: عميل شهري */
-let monthlyDraftItems = [{name:'', qty:'', days:[]}];
+const MONTHLY_UNITS = ['علبة','شريط','امبول','وحدة'];
+const monthlyUnit = value => MONTHLY_UNITS.includes(value) ? value : '';
+const monthlyQty = it => it.qty === '' || it.qty == null ? '' : [it.qty, monthlyUnit(it.unit)].filter(x=>x !== '').join(' ');
+let monthlyDraftItems = [{name:'', qty:'', unit:'علبة', days:[]}];
 
 function mountMonthlyTab(root){
-  monthlyDraftItems = [{name:'', qty:'', days:[]}];
+  monthlyDraftItems = [{name:'', qty:'', unit:'علبة', days:[]}];
   root.innerHTML = `
     <div class="pillnav msub-row">
       <button id="mSubNew" class="btn small ${state.monthlySub==='new'?'':'secondary'}">تسجيل عميل جديد</button>
@@ -1624,7 +1628,7 @@ function mountMonthlyNewSub(root){
   renderMonthlyDraftRows();
   root.querySelector('#mcAddRow').onclick = ()=>{
     const first = monthlyDraftItems[0];
-    monthlyDraftItems.push({ name:'', qty:'', days: first && first.days ? first.days.slice() : [] });
+    monthlyDraftItems.push({ name:'', qty:'', unit:monthlyUnit(first?.unit)||'علبة', days: first && first.days ? first.days.slice() : [] });
     renderMonthlyDraftRows();
   };
   root.querySelector('#mcSaveBtn').onclick = onSaveMonthlyCustomer;
@@ -1642,7 +1646,8 @@ function renderMonthlyDraftRows(){
   wrap.innerHTML = monthlyDraftItems.map((row,i)=>`
     <div class="draft-row" style="margin-bottom:6px;">
       <input type="text" placeholder="اسم الدواء" value="${esc(row.name)}" data-i="${i}" data-f="name" class="draftInput">
-      <input type="text" placeholder="الكمية" value="${esc(row.qty)}" data-i="${i}" data-f="qty" class="draftInput" style="max-width:64px;">
+      <input type="text" placeholder="الكمية" aria-label="الكمية" value="${esc(row.qty)}" data-i="${i}" data-f="qty" class="draftInput">
+      <select aria-label="الوحدة" class="draftInput mc-unit" data-i="${i}" data-f="unit">${MONTHLY_UNITS.map(unit=>`<option value="${unit}" ${row.unit===unit?'selected':''}>${unit}</option>`).join('')}</select>
       <button type="button" class="day-btn ${(row.days&&row.days.length)?'on':''}" data-i="${i}">${esc(dayLabel(row.days))}</button>
       ${monthlyDraftItems.length>1 ? `<button class="rm" data-i="${i}">✕</button>` : ''}
     </div>
@@ -1725,7 +1730,7 @@ async function onSaveMonthlyCustomer(){
   const companyName = document.getElementById('mcCompanyName').value.trim();
   const cardNo = document.getElementById('mcCardNo').value.trim();
 
-  const items = monthlyDraftItems.filter(r=>r.name.trim()).map(r=>({ name:r.name.trim(), qty:r.qty.trim(), days:(r.days||[]).slice().sort((a,b)=>a-b) }));
+  const items = monthlyDraftItems.filter(r=>r.name.trim()).map(r=>({ name:r.name.trim(), qty:r.qty.trim(), unit:monthlyUnit(r.unit), days:(r.days||[]).slice().sort((a,b)=>a-b) }));
 
   if(!name || !phone){ showToast('من فضلك ادخل اسم العميل ورقم الموبايل'); return; }
   if(items.length===0){ showToast('من فضلك ادخل دواء واحد على الأقل'); return; }
@@ -1743,7 +1748,7 @@ async function onSaveMonthlyCustomer(){
   save.disabled = true;
   try { await sbInsert('monthly_customers', buildMonthlyRow(payload)); }
   finally { save.disabled = false; }
-  monthlyDraftItems = [{name:'',qty:'',days:[]}];
+  monthlyDraftItems = [{name:'',qty:'',unit:'علبة',days:[]}];
   state.monthly.unshift(payload);
   showToast('تم حفظ عميل الصرف الشهري بنجاح');
   state.monthlySub = 'list'; renderMonthlySub();
@@ -1784,7 +1789,7 @@ function renderMonthlyToday(){
         ${rows.length ? rows.map(({m,meds})=>`
           <div class="today-row">
             <div class="today-name">${esc(m.name)}</div>
-            <ul class="today-meds">${meds.map(it=>`<li><span class="tm-name">${esc(it.name)}</span>${it.qty?`<span class="tm-qty">${esc(it.qty)}</span>`:''}</li>`).join('')}</ul>
+            <ul class="today-meds">${meds.map(it=>`<li><span class="tm-name">${esc(it.name)}</span>${monthlyQty(it)?`<span class="tm-qty">${esc(monthlyQty(it))}</span>`:''}</li>`).join('')}</ul>
           </div>`).join('') : `<div class="today-none">لا يوجد</div>`}
       </div>`;
   }).join('');
@@ -1825,7 +1830,7 @@ function mountMonthlyListSub(root){
     const data = state.monthly.map((m, idx)=>({
       'م': idx+1, 'اسم العميل': m.name, 'الموبايل': m.phone, 'النوع': m.isContract?'تعاقد':'عادي',
       'يوم الاستحقاق': m.dueDay||'-', 'الشركة': m.companyName||'-', 'رقم الكارنيه': m.cardNo||'-',
-      'الأدوية': m.items.map(it=>`${it.name} (${it.qty}${(it.days&&it.days.length)?' - أيام '+it.days.join('، '):''})`).join(' | '),
+      'الأدوية': m.items.map(it=>`${it.name} (${monthlyQty(it)}${(it.days&&it.days.length)?' - أيام '+it.days.join('، '):''})`).join(' | '),
       'كود الزميل': m.staffCode, 'تاريخ الإضافة': fmtDate(m.createdAt)
     }));
     exportToExcel('عملاء_الصرف_الشهري', data);
@@ -1859,7 +1864,7 @@ function renderMonthlyList(){
         </div>
       </div>
       <ul class="med-list">
-        ${m.items.map(it=>`<li><b>${esc(it.name)}</b> - كمية: ${esc(it.qty)}${(it.days&&it.days.length)?` · أيام: ${esc(it.days.join('،'))}`:''}</li>`).join('')}
+        ${m.items.map(it=>`<li><b>${esc(it.name)}</b> - كمية: ${esc(monthlyQty(it))}${(it.days&&it.days.length)?` · أيام: ${esc(it.days.join('،'))}`:''}</li>`).join('')}
       </ul>
     </div>
   `).join('');
