@@ -1694,10 +1694,13 @@ function resMatchFields(r){
 }
 function updateResFilterCount(){
   const badge = document.getElementById('resFilterCount');
-  if(!badge) return;
+  const btn = document.getElementById('resFilterBtn');
   const n = resFieldFiltersCount();
-  badge.textContent = resToArabic(n);
-  badge.hidden = n===0;
+  if(badge){
+    badge.textContent = resToArabic(n);
+    badge.hidden = n===0;
+  }
+  if(btn) btn.classList.toggle('on', n>0 || resFilterOpen);
 }
 function resFiltersPanelHtml(){
   const f = state.filters.resFields;
@@ -1751,6 +1754,7 @@ function clearResFieldFilters(){
 function renderReservationsList(){
   const list = document.getElementById('resList');
   if(!list) return;
+  updateResFilterCount();
   const q = state.search.reservations.trim().toLowerCase();
   const fieldOn = resFieldFiltersActive();
   const allActive = state.reservations.filter(r=>r.status!=='أرشيف');
