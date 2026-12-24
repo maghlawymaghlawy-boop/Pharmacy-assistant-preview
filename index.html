@@ -234,16 +234,33 @@
   }
   .res-seg button.on{background:var(--primary);border-color:var(--primary);color:#fff;}
   .res-match{font-size:11.5px;font-weight:700;color:var(--muted);margin:0 0 8px;}
-  .res-flag{
-    display:flex;align-items:flex-start;gap:8px;margin-top:10px;background:var(--surface);
-    border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 11px;cursor:pointer;
-    transition:background .15s,border-color .15s,box-shadow .15s;
+  /* صف الصنف جوه مستطيل الأصناف */
+  .res-item-block{
+    background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius-sm);
+    padding:8px 9px 9px;margin-bottom:8px;
   }
-  .res-flag input{width:18px;height:18px;accent-color:var(--primary);cursor:pointer;flex:0 0 auto;margin-top:1px;}
-  .res-flag .lbl{font-size:13px;font-weight:800;color:var(--primary-dark);line-height:1.3;}
-  .res-flag .hint{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:1px;}
-  .res-flag.on{border-color:var(--primary);background:var(--primary-light);box-shadow:inset 0 0 0 1px var(--primary);}
-  .res-flag.on .lbl{color:var(--primary-dark);}
+  .res-item-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;}
+  .res-item-head > span{font-size:11px;font-weight:800;color:var(--muted);}
+  .res-item-head .rm{
+    background:var(--danger-light);color:var(--danger);border:none;border-radius:7px;
+    width:26px;height:22px;font-size:12px;cursor:pointer;line-height:1;padding:0;
+  }
+  .res-item-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;}
+  .res-item-grid input,.res-item-grid select{min-width:0;padding:8px 9px;font-size:12.5px;}
+  .res-item-grid .ri-branch{grid-column:1 / -1;}
+  .res-item-grid .ri-flags{grid-column:1 / -1;display:flex;gap:6px;flex-wrap:wrap;}
+  .ri-chk{
+    display:inline-flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--border);
+    border-radius:7px;padding:5px 8px;font-size:11.5px;font-weight:700;color:var(--muted);
+    cursor:pointer;user-select:none;margin:0;
+  }
+  .ri-chk input{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;flex:0 0 auto;}
+  .ri-chk.on{border-color:var(--primary);background:var(--primary-light);color:var(--primary-dark);}
+  @media (min-width:700px){
+    .res-item-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 66px 84px;}
+    .res-item-grid .ri-branch{grid-column:1 / 3;}
+    .res-item-grid .ri-flags{grid-column:3 / 5;justify-content:flex-end;}
+  }
   .res-dam-badge{
     display:inline-block;font-size:10.5px;font-weight:800;color:var(--primary-dark);
     background:var(--primary-light);border:1px solid var(--primary);border-radius:20px;
@@ -788,7 +805,6 @@ function mapReservationRow(r){
     note: r.note || '', 
     status: r.status || 'لم يتم التواصل', 
     staffCode: r.staff_code || r.staffCode || '', 
-    damietta: !!r.damietta, 
     replies: Array.isArray(r.replies) ? r.replies : [], 
     reactions: Array.isArray(r.reactions) ? r.reactions : [], 
     createdAt: r.created_at || new Date().toISOString() 
@@ -803,7 +819,6 @@ function buildReservationRow(o){
     note: o.note, 
     status: o.status, 
     staff_code: o.staffCode, 
-    damietta: !!o.damietta, 
     replies: o.replies || [], 
     reactions: o.reactions || [] 
   }; 
@@ -1149,7 +1164,7 @@ function renderStockList(){
 }
 
 /* TAB 2: حجوزات العملاء النشطة — ثلاث شاشات داخل تبويب واحد */
-let reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false}];
+let reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false, damietta:false}];
 
 const RES_REACTION_SET = ['✅','👍','❤️','0️⃣','❌','👎'];
 
@@ -1186,7 +1201,7 @@ function renderResSub(){
 
 /* الشاشة 1: تسجيل حجز جديد */
 function mountReservationNewSub(root){
-  reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false}];
+  reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false, damietta:false}];
   root.innerHTML = `
     <div class="card">
       <p class="section-title">تسجيل حجز جديد</p>
@@ -1194,14 +1209,6 @@ function mountReservationNewSub(root){
       <input type="text" id="resName" placeholder="اسم العميل">
       <label>رقم الموبايل</label>
       <input type="tel" id="resPhone" placeholder="رقم الموبايل">
-
-      <label class="res-flag" id="resDamiettaRow">
-        <input type="checkbox" id="resDamietta">
-        <span>
-          <span class="lbl">فروع دمياط</span>
-          <span class="hint">علّم عليها لو الفرع اللي هيجي منه الحجز من فروع دمياط</span>
-        </span>
-      </label>
 
       <label>الأصناف المحجوزة (حدد الكمية والوحدة لكل صنف)</label>
       <div id="resItemsWrap"></div>
@@ -1220,11 +1227,7 @@ function mountReservationNewSub(root){
     </div>
   `;
   renderResDraftRows();
-  const resDamChk = root.querySelector('#resDamietta');
-  if(resDamChk){
-    resDamChk.onchange = ()=> resDamChk.closest('.res-flag').classList.toggle('on', resDamChk.checked);
-  }
-  root.querySelector('#resAddRow').onclick = ()=>{ reservationDraftItems.push({itemNo:'',itemDesc:'',qty:'',unit:'علبة',branch:'',isPaid:false}); renderResDraftRows(); };
+  root.querySelector('#resAddRow').onclick = ()=>{ reservationDraftItems.push({itemNo:'',itemDesc:'',qty:'',unit:'علبة',branch:'',isPaid:false,damietta:false}); renderResDraftRows(); };
   root.querySelector('#resSaveBtn').onclick = ()=>saveReservation(true);
   root.querySelector('#resSaveOnlyBtn').onclick = ()=>saveReservation(false);
 }
@@ -1284,8 +1287,8 @@ function mountReservationActiveSub(root){
   };
   root.querySelector('#resExport').onclick = ()=>{
     const data = state.reservations.filter(r=>r.status!=='أرشيف').map((r, idx)=>({
-      'م': idx+1, 'اسم العميل': r.customerName, 'الموبايل': r.phone, 'فروع دمياط': r.damietta?'أيوه':'لأ', 'حالة التواصل': r.status,
-      'الأدوية المحجوزة': r.items.map(it=>`${it.itemDesc} (${it.isPaid?'خالص الثمن':'غير خالص'}) - كمية: ${it.qty} ${it.unit||'علبة'}`).join(' | '),
+      'م': idx+1, 'اسم العميل': r.customerName, 'الموبايل': r.phone, 'حالة التواصل': r.status,
+      'الأدوية المحجوزة': r.items.map(it=>`${it.itemDesc}${it.damietta?' (فروع دمياط)':''} (${it.isPaid?'خالص الثمن':'غير خالص'}) - كمية: ${it.qty} ${it.unit||'علبة'}`).join(' | '),
       'ملاحظات الحجز': r.note || '',
       'كود الزميل': r.staffCode, 'التاريخ': fmtDate(r.createdAt)
     }));
@@ -1342,7 +1345,7 @@ function renderArchiveList(){
       <div class="top-row">
         <div>
           <div class="title">
-            <span>${esc(r.customerName)}</span>${r.damietta?'<span class="res-dam-badge">فروع دمياط</span>':''}
+            <span>${esc(r.customerName)}</span>
           </div>
           <div class="sub">📞 موبايل: <a href="tel:${esc(r.phone)}" style="color:var(--primary);font-weight:700;">${esc(r.phone)}</a> · التاريخ: ${fmtDate(r.createdAt)}</div>
           <div class="staff-tag">القائم بالإدخال: ${esc(r.staffCode || 'غير محدد')}</div>
@@ -1355,7 +1358,7 @@ function renderArchiveList(){
       <ul class="med-list">
         ${r.items.map(it=>`
           <li style="margin-bottom:8px;">
-            <b>${esc(it.itemDesc)}</b> (رقم: ${esc(it.itemNo)})<br>
+            <b>${esc(it.itemDesc)}</b> (رقم: ${esc(it.itemNo)})${it.damietta?' <span class="res-dam-badge">فروع دمياط</span>':''}<br>
             <span style="font-size:12px;color:var(--muted);">• الكمية: ${esc(it.qty)} ${esc(it.unit||'علبة')}${it.branch? ' · فرع: '+esc(it.branch):''}</span><br>
             ${it.isPaid ? '<span class="paid-badge" style="font-size:11px;">خالص الثمن</span>' : '<span class="unpaid-badge" style="font-size:11px;">غير خالص الثمن</span>'}
           </li>
@@ -1392,25 +1395,26 @@ function renderResDraftRows(){
   const wrap = document.getElementById('resItemsWrap');
   if(!wrap) return;
   wrap.innerHTML = reservationDraftItems.map((row,i)=>`
-    <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;margin-bottom:8px;background:var(--card-bg);">
-      <div class="draft-row" style="margin-bottom:6px;">
-        <input type="text" placeholder="رقم الصنف" value="${esc(row.itemNo)}" data-i="${i}" data-f="itemNo" class="draftInput resItemNoInp" style="flex:1;">
-        <input type="text" placeholder="اسم الصنف" value="${esc(row.itemDesc)}" data-i="${i}" data-f="itemDesc" class="draftInput resItemDescInp" style="flex:2;">
-        <input type="number" placeholder="الكمية" value="${esc(row.qty)}" data-i="${i}" data-f="qty" class="draftInput" style="max-width:65px;">
-        <select data-i="${i}" data-f="unit" class="draftInput" style="max-width:80px;padding:8px 4px;font-size:12px;">
+    <div class="res-item-block">
+      <div class="res-item-head">
+        <span>صنف ${resToArabic(i+1)}</span>
+        ${reservationDraftItems.length>1 ? `<button type="button" class="rm" data-i="${i}" title="حذف الصنف">✕</button>` : ''}
+      </div>
+      <div class="res-item-grid">
+        <input type="text" placeholder="رقم الصنف" value="${esc(row.itemNo)}" data-i="${i}" data-f="itemNo" class="draftInput resItemNoInp">
+        <input type="text" placeholder="اسم الصنف" value="${esc(row.itemDesc)}" data-i="${i}" data-f="itemDesc" class="draftInput resItemDescInp">
+        <input type="number" placeholder="الكمية" value="${esc(row.qty)}" data-i="${i}" data-f="qty" class="draftInput">
+        <select data-i="${i}" data-f="unit" class="draftInput">
           <option value="علبة" ${row.unit==='علبة'?'selected':''}>علبة</option>
           <option value="شريط" ${row.unit==='شريط'?'selected':''}>شريط</option>
           <option value="امبول" ${row.unit==='امبول'?'selected':''}>امبول</option>
           <option value="وحدة" ${row.unit==='وحدة'?'selected':''}>وحدة</option>
         </select>
-        ${reservationDraftItems.length>1 ? `<button class="rm" data-i="${i}">✕</button>` : ''}
-      </div>
-      <div class="row" style="gap:6px;">
-        <input type="text" placeholder="اسم الفرع اللي هيجي منه الصنف" value="${esc(row.branch)}" data-i="${i}" data-f="branch" class="draftInput">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin:0;background:var(--surface);padding:4px 8px;border-radius:6px;border:1px solid var(--border);flex:0 0 auto;">
-          <input type="checkbox" data-i="${i}" data-f="isPaid" class="draftChk" ${row.isPaid?'checked':''} style="width:16px;height:16px;accent-color:var(--primary);">
-          <span>خالص الثمن</span>
-        </label>
+        <input type="text" placeholder="اسم الفرع اللي هيجي منه الصنف" value="${esc(row.branch)}" data-i="${i}" data-f="branch" class="draftInput ri-branch">
+        <div class="ri-flags">
+          <label class="ri-chk ${row.isPaid?'on':''}"><input type="checkbox" data-i="${i}" data-f="isPaid" class="draftChk" ${row.isPaid?'checked':''}><span>خالص الثمن</span></label>
+          <label class="ri-chk ${row.damietta?'on':''}"><input type="checkbox" data-i="${i}" data-f="damietta" class="draftChk" ${row.damietta?'checked':''}><span>فروع دمياط</span></label>
+        </div>
       </div>
     </div>
   `).join('');
@@ -1421,7 +1425,11 @@ function renderResDraftRows(){
   });
 
   wrap.querySelectorAll('.draftChk').forEach(chk=>{
-    chk.onchange = ()=>{ reservationDraftItems[chk.dataset.i].isPaid = chk.checked; };
+    chk.onchange = ()=>{
+      reservationDraftItems[chk.dataset.i][chk.dataset.f] = chk.checked;
+      const pill = chk.closest('.ri-chk');
+      if(pill) pill.classList.toggle('on', chk.checked);
+    };
   });
 
   wrap.querySelectorAll('.resItemNoInp').forEach(noInp=>{
@@ -1447,16 +1455,14 @@ function resReadForm(){
   const phone = document.getElementById('resPhone').value.trim();
   const note = document.getElementById('resNote').value.trim();
   const staffCode = document.getElementById('resStaffCode').value.trim();
-  const damEl = document.getElementById('resDamietta');
-  const damietta = !!(damEl && damEl.checked);
   const items = reservationDraftItems.filter(r=>r.itemNo.trim() || r.itemDesc.trim()).map(r=>({
-    itemNo:r.itemNo.trim(), itemDesc:r.itemDesc.trim(), qty:r.qty.trim(), unit:r.unit||'علبة', branch:r.branch.trim(), isPaid:!!r.isPaid
+    itemNo:r.itemNo.trim(), itemDesc:r.itemDesc.trim(), qty:r.qty.trim(), unit:r.unit||'علبة', branch:r.branch.trim(), isPaid:!!r.isPaid, damietta:!!r.damietta
   }));
 
   if(!name || !phone){ showToast('من فضلك ادخل اسم العميل ورقم الموبايل'); return null; }
   if(items.length===0){ showToast('من فضلك ادخل صنف واحد على الأقل'); return null; }
   if(!staffCode){ showToast('من فضلك ادخل كود الزميل القائم بالإدخال'); return null; }
-  return { name, phone, note, staffCode, items, damietta };
+  return { name, phone, note, staffCode, items };
 }
 
 function resWhatsAppMessage(f){
@@ -1495,7 +1501,6 @@ async function saveReservation(sendWhatsApp){
     note: f.note,
     status: 'لم يتم التواصل',
     staffCode: f.staffCode,
-    damietta: !!f.damietta,
     createdAt: new Date().toISOString(),
     replies: [],
     reactions: []
@@ -1518,9 +1523,7 @@ async function saveReservation(sendWhatsApp){
   document.getElementById('resPhone').value='';
   document.getElementById('resNote').value='';
   document.getElementById('resStaffCode').value='';
-  const damAfter = document.getElementById('resDamietta');
-  if(damAfter){ damAfter.checked = false; const row = damAfter.closest('.res-flag'); if(row) row.classList.remove('on'); }
-  reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false}];
+  reservationDraftItems = [{itemNo:'', itemDesc:'', qty:'', unit:'علبة', branch:'', isPaid:false, damietta:false}];
   renderResDraftRows();
   renderReservationsList();
 
@@ -1688,8 +1691,8 @@ function resMatchFields(r){
   }
   if(f.note && !resNorm(r.note).includes(resNorm(f.note))) return false;
   if(f.staff && !resNorm(r.staffCode).includes(resNorm(f.staff))) return false;
-  if(f.damietta==='yes' && !r.damietta) return false;
-  if(f.damietta==='no' && r.damietta) return false;
+  if(f.damietta==='yes' && !(r.items||[]).some(it=>it.damietta)) return false;
+  if(f.damietta==='no' && (r.items||[]).some(it=>it.damietta)) return false;
   if(f.paid==='yes' && !((r.items||[]).length && r.items.every(it=>it.isPaid))) return false;
   if(f.paid==='no' && !((r.items||[]).some(it=>!it.isPaid))) return false;
   return true;
@@ -1816,12 +1819,12 @@ function renderReservationsList(){
 
       <div class="res-wa">
         <div class="wa-line wa-head">🔔 <b>حجز جديد في الصيدلية</b></div>
-        <div class="wa-line"><span class="wa-lbl">👤 اسم العميل:</span> <b>${esc(r.customerName)}</b>${r.damietta?'<span class="res-dam-badge">فروع دمياط</span>':''}</div>
+        <div class="wa-line"><span class="wa-lbl">👤 اسم العميل:</span> <b>${esc(r.customerName)}</b></div>
         <div class="wa-line"><span class="wa-lbl">📞 الموبايل:</span> <a href="tel:${esc(r.phone)}" class="wa-phone">${esc(r.phone)}</a></div>
         <div class="wa-line wa-sec">💊 <b>الأصناف المحجوزة:</b></div>
         ${r.items.map((it,i)=>`
           <div class="wa-item">
-            <div class="wa-item-t">📌 <b>${i+1}. ${esc(it.itemDesc)}</b> <span class="wa-code">(كود: ${esc(it.itemNo || 'بدون')})</span></div>
+            <div class="wa-item-t">📌 <b>${i+1}. ${esc(it.itemDesc)}</b> <span class="wa-code">(كود: ${esc(it.itemNo || 'بدون')})</span>${it.damietta?' <span class="res-dam-badge">فروع دمياط</span>':''}</div>
             <div class="wa-sub">• الكمية: ${esc(it.qty || '1')} ${esc(it.unit || 'علبة')}</div>
             <div class="wa-sub">• الحالة: ${it.isPaid ? '<span class="paid-badge">✅ خالص الثمن (مدفوع)</span>' : '<span class="unpaid-badge">⚠️ غير خالص (يُدفع عند الاستلام)</span>'}</div>
             ${it.branch ? `<div class="wa-sub">• الفرع: ${esc(it.branch)}</div>` : ''}
@@ -1896,17 +1899,12 @@ function renderReservationsList(){
         <label>رقم الموبايل</label><input type="text" id="edResPhone" value="${esc(r.phone)}">
         <label>ملاحظة الحجز</label><textarea id="edResNote" rows="2">${esc(r.note)}</textarea>
         <label>كود الزميل</label><input type="text" id="edResStaff" value="${esc(r.staffCode)}">
-        <label class="res-flag" style="margin-top:12px;">
-          <input type="checkbox" id="edResDamietta" ${r.damietta?'checked':''}>
-          <span><span class="lbl">فروع دمياط</span></span>
-        </label>
       `, async (modal)=>{
         const patch = {
           customerName: modal.querySelector('#edResName').value.trim(),
           phone: modal.querySelector('#edResPhone').value.trim(),
           note: modal.querySelector('#edResNote').value.trim(),
-          staffCode: modal.querySelector('#edResStaff').value.trim(),
-          damietta: !!modal.querySelector('#edResDamietta').checked
+          staffCode: modal.querySelector('#edResStaff').value.trim()
         };
         await sbUpdate('reservations', r.id, buildReservationRow({...r, ...patch}));
         Object.assign(r, patch);
